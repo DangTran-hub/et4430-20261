@@ -7,7 +7,10 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.et4430.entity.AcademicTerm;
+import vn.edu.et4430.entity.RegistrationCampaign;
 import vn.edu.et4430.repository.AcademicTermRepository;
+import vn.edu.et4430.repository.CampaignCourseRepository;
+import vn.edu.et4430.repository.RegistrationCampaignRepository;
 
 /**
  * Học kỳ và mã kỳ kiểu 20261 = năm học 2026-2027 kỳ 1, 20262 = kỳ 2, 20263 = kỳ hè.
@@ -26,9 +29,15 @@ public class TermService {
     }
 
     private final AcademicTermRepository termRepo;
+    private final RegistrationCampaignRepository campaignRepo;
+    private final CampaignCourseRepository campaignCourseRepo;
 
-    public TermService(AcademicTermRepository termRepo) {
+    public TermService(AcademicTermRepository termRepo,
+                       RegistrationCampaignRepository campaignRepo,
+                       CampaignCourseRepository campaignCourseRepo) {
         this.termRepo = termRepo;
+        this.campaignRepo = campaignRepo;
+        this.campaignCourseRepo = campaignCourseRepo;
     }
 
     /** Mã kỳ: 2026-2027 + SEMESTER_1 -> "20261". */
@@ -136,6 +145,29 @@ public class TermService {
         term.setTermEndDate(next.end());
         term.setStatus(PLANNING);
         return termRepo.save(term);
+    }
+
+    /**
+     * PĐT xóa học kỳ. Chỉ xóa được khi học kỳ chưa có đợt đăng ký (bản nháp hoặc đã công bố);
+     * các bản nháp đã hủy của học kỳ được xóa theo.
+     *
+     * @return mã kỳ vừa xóa, ví dụ "20262"
+     */
+    @Transactional
+    public String delete(Long termId) {
+        AcademicTerm term = termRepo.findById(termId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy học kỳ."));
+        String code = code(term);
+        if (campaignRepo.existsByTerm_IdAndStatusNot(termId, CampaignService.CANCELLED)) {
+            throw new BusinessException("Không thể xóa học kỳ " + code
+                    + " vì đã có đợt đăng ký học phần. Hãy hủy bản nháp của đợt trước khi xóa.");
+        }
+        for (RegistrationCampaign cancelled : campaignRepo.findByTerm_Id(termId)) {
+            campaignCourseRepo.deleteAll(campaignCourseRepo.findByCampaign_Id(cancelled.getId()));
+            campaignRepo.delete(cancelled);
+        }
+        termRepo.delete(term);
+        return code;
     }
 
     /** PĐT sửa ngày bắt đầu / kết thúc của học kỳ. */

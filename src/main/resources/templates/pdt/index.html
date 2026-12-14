@@ -67,6 +67,12 @@
                                     <button th:if="${c != null}" type="submit" class="btn btn-sm"
                                             title="Thử tạo trùng để xem thông báo 4a">Mở lại</button>
                                 </form>
+                                <form th:action="@{/pdt/terms/{id}/delete(id=${t.id})}" method="post" class="inline"
+                                      th:data-term="${@fmt.termCode(t)}"
+                                      onsubmit="return confirm('Xóa học kỳ ' + this.dataset.term + '? Thao tác này không hoàn tác được.');">
+                                    <button type="submit" class="btn btn-sm btn-danger" th:disabled="${c != null}"
+                                            th:title="${c != null} ? 'Học kỳ đã có đợt đăng ký nên không xóa được' : 'Xóa học kỳ này'">Xóa</button>
+                                </form>
                             </td>
                         </tr>
                         </tbody>

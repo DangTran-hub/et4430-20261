@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -96,6 +97,20 @@ public class PdtController {
             ra.addFlashAttribute("info", "Đã cập nhật thời gian học kỳ " + TermService.code(term) + ".");
         } catch (BusinessException e) {
             ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/pdt";
+    }
+
+    /** Nút "Xóa" ở dòng học kỳ: chỉ xóa được học kỳ chưa có đợt đăng ký. */
+    @PostMapping("/terms/{id}/delete")
+    public String deleteTerm(@PathVariable("id") Long id, RedirectAttributes ra) {
+        try {
+            String code = termService.delete(id);
+            ra.addFlashAttribute("info", "Đã xóa học kỳ " + code + ".");
+        } catch (BusinessException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        } catch (DataIntegrityViolationException e) {
+            ra.addFlashAttribute("error", "Không thể xóa học kỳ vì còn dữ liệu đang tham chiếu tới học kỳ này.");
         }
         return "redirect:/pdt";
     }
