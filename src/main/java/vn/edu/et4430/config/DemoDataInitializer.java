@@ -16,7 +16,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.et4430.entity.AcademicTerm;
 import vn.edu.et4430.entity.CampaignCourse;
+import vn.edu.et4430.entity.CompletedCourse;
 import vn.edu.et4430.entity.Course;
+import vn.edu.et4430.entity.CoursePrerequisite;
 import vn.edu.et4430.entity.CourseTermRule;
 import vn.edu.et4430.entity.Notification;
 import vn.edu.et4430.entity.RegistrationCampaign;
@@ -24,6 +26,8 @@ import vn.edu.et4430.entity.StudentProfile;
 import vn.edu.et4430.entity.UserAccount;
 import vn.edu.et4430.repository.AcademicTermRepository;
 import vn.edu.et4430.repository.CampaignCourseRepository;
+import vn.edu.et4430.repository.CompletedCourseRepository;
+import vn.edu.et4430.repository.CoursePrerequisiteRepository;
 import vn.edu.et4430.repository.CourseRepository;
 import vn.edu.et4430.repository.CourseTermRuleRepository;
 import vn.edu.et4430.repository.NotificationRepository;
@@ -58,6 +62,8 @@ public class DemoDataInitializer implements ApplicationRunner {
     private final RegistrationCampaignRepository campaignRepo;
     private final CampaignCourseRepository campaignCourseRepo;
     private final NotificationRepository notificationRepo;
+    private final CoursePrerequisiteRepository prerequisiteRepo;
+    private final CompletedCourseRepository completedRepo;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataInitializer(UserAccountRepository userRepo,
@@ -68,6 +74,8 @@ public class DemoDataInitializer implements ApplicationRunner {
                                RegistrationCampaignRepository campaignRepo,
                                CampaignCourseRepository campaignCourseRepo,
                                NotificationRepository notificationRepo,
+                               CoursePrerequisiteRepository prerequisiteRepo,
+                               CompletedCourseRepository completedRepo,
                                PasswordEncoder passwordEncoder) {
         this.userRepo = userRepo;
         this.studentRepo = studentRepo;
@@ -77,15 +85,24 @@ public class DemoDataInitializer implements ApplicationRunner {
         this.campaignRepo = campaignRepo;
         this.campaignCourseRepo = campaignCourseRepo;
         this.notificationRepo = notificationRepo;
+        this.prerequisiteRepo = prerequisiteRepo;
+        this.completedRepo = completedRepo;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (userRepo.findByUsername("pdt").isPresent()) {
-            return;
+        if (userRepo.findByUsername("pdt").isEmpty()) {
+            seedBase();
         }
+        // Dữ liệu cho UC2 được bổ sung riêng để database đã có dữ liệu UC1 cũng nhận được.
+        if (prerequisiteRepo.count() == 0) {
+            seedUc2();
+        }
+    }
+
+    private void seedBase() {
         log.info("Tạo dữ liệu demo (tắt bằng app.demo-data=false)");
 
         // ---- Tài khoản ----
@@ -140,6 +157,81 @@ public class DemoDataInitializer implements ApplicationRunner {
         n.setPublishedAt(old.getPublishedAt());
         n.setCreatedBy(pdt);
         notificationRepo.save(n);
+    }
+
+    /**
+     * Dữ liệu demo cho UC2 (đăng ký học phần giai đoạn 1):
+     *  - thêm học phần kỳ 2 để tổng tín chỉ vượt được 24 TC (B4.05, B4.06)
+     *  - IT3100 chỉ mở cho chương trình IT-E6, sinh viên ET-E4 không thấy (B3.04)
+     *  - học phần tiên quyết (B4.02) và kết quả học tập của sv01, sv02 (B3.02, B4.03)
+     * Học phần mới chỉ xuất hiện trong các đợt được mở sau khi có dữ liệu này.
+     */
+    private void seedUc2() {
+        log.info("Tạo dữ liệu demo UC2: học phần tiên quyết, kết quả học tập");
+        String s1 = TermTypes.SEMESTER_1;
+        String s2 = TermTypes.SEMESTER_2;
+        ensureCourse("ET2100", "Cấu trúc dữ liệu và giải thuật", 2, null, s1, s2);
+        ensureCourse("ET3220", "Điện tử số", 3, null, s2);
+        ensureCourse("ET2060", "Tín hiệu và hệ thống", 3, null, s2);
+        ensureCourse("ET3300", "Kỹ thuật vi xử lý", 3, null, s2);
+        ensureCourse("MI2020", "Xác suất thống kê", 3, null, s1, s2);
+        ensureCourse("IT3100", "Lập trình hướng đối tượng", 2, "IT-E6", s1, s2);
+
+        prerequisite("MI1121", "MI1111"); // Giải tích II <- Giải tích I
+        prerequisite("ET4430", "ET2031"); // Lập trình nâng cao <- Kỹ thuật lập trình C/C++
+        prerequisite("ET4250", "ET3220"); // Hệ thống nhúng <- Điện tử số
+        prerequisite("ET3300", "ET3220"); // Kỹ thuật vi xử lý <- Điện tử số
+
+        completed("sv01", "MI1111", "B");
+        completed("sv01", "ET2031", "C+");
+        completed("sv01", "SSH1111", "B");
+        completed("sv02", "MI1111", "D");
+        completed("sv02", "ET2031", "F"); // điểm F: chưa đạt, chưa đủ tiên quyết cho ET4430
+    }
+
+    private void ensureCourse(String code, String name, int credits, String programCode, String... termCodes) {
+        if (courseRepo.findByCourseCode(code).isPresent()) {
+            return;
+        }
+        Course course = new Course();
+        course.setCourseCode(code);
+        course.setCourseName(name);
+        course.setCredits(BigDecimal.valueOf(credits));
+        course.setActive(true);
+        courseRepo.save(course);
+        for (String termCode : termCodes) {
+            CourseTermRule rule = new CourseTermRule();
+            rule.setCourse(course);
+            rule.setTermCode(termCode);
+            rule.setProgramCode(programCode);
+            rule.setActive(true);
+            ruleRepo.save(rule);
+        }
+    }
+
+    private void prerequisite(String courseCode, String prerequisiteCode) {
+        Course course = courseRepo.findByCourseCode(courseCode).orElse(null);
+        Course pre = courseRepo.findByCourseCode(prerequisiteCode).orElse(null);
+        if (course == null || pre == null) {
+            return;
+        }
+        CoursePrerequisite p = new CoursePrerequisite();
+        p.setCourse(course);
+        p.setPrerequisite(pre);
+        prerequisiteRepo.save(p);
+    }
+
+    private void completed(String username, String courseCode, String grade) {
+        StudentProfile student = studentRepo.findByUser_Username(username).orElse(null);
+        Course course = courseRepo.findByCourseCode(courseCode).orElse(null);
+        if (student == null || course == null) {
+            return;
+        }
+        CompletedCourse c = new CompletedCourse();
+        c.setStudent(student);
+        c.setCourse(course);
+        c.setGrade(grade);
+        completedRepo.save(c);
     }
 
     private UserAccount user(String username, String password, String fullName, String email, String role) {

@@ -26,17 +26,21 @@
             <div class="table-wrap">
                 <table class="table-upper">
                     <thead>
-                    <tr><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>Hành động</th></tr>
+                    <tr><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>Ghi chú</th><th>Hành động</th></tr>
                     </thead>
                     <tbody>
-                    <tr th:each="cc : ${courses}">
+                    <tr th:each="row : ${courses}" th:with="cc=${row.campaignCourse()}, state=${row.state().name()}">
                         <td class="center" th:text="${cc.course.courseCode}"></td>
                         <td th:text="${cc.course.courseName}"></td>
                         <td class="num" th:text="${@fmt.credits(cc.course.credits)}"></td>
+                        <td>
+                            <span th:if="${state == 'COMPLETED'}" class="badge muted" th:text="${row.note()}">Đã hoàn thành</span>
+                            <span th:if="${state == 'MISSING_PREREQUISITE'}" class="badge danger" th:text="${row.note()}">Thiếu tiên quyết</span>
+                        </td>
                         <td class="actions">
-                            <span th:if="${registeredIds.contains(cc.id)}" class="badge ok">Đã đăng ký</span>
-                            <form th:if="${!registeredIds.contains(cc.id) and windowOpen and canRegister}"
-                                  th:action="@{/sv/campaigns/{id}/register(id=${campaign.id})}" method="post" class="inline">
+                            <span th:if="${state == 'SELECTED'}" class="badge ok">Đã chọn</span>
+                            <form th:if="${state == 'AVAILABLE' and windowOpen and canRegister}"
+                                  th:action="@{/sv/campaigns/{id}/courses/add(id=${campaign.id})}" method="post" class="inline">
                                 <input type="hidden" name="campaignCourseId" th:value="${cc.id}">
                                 <button type="submit" class="btn btn-sm btn-primary">Thêm</button>
                             </form>
@@ -65,10 +69,13 @@
                         <span class="code" th:text="${r.campaignCourse.course.courseCode}"></span>
                         <span th:text="${r.campaignCourse.course.courseName}"></span>
                         <span class="muted" th:text="'(' + ${@fmt.credits(r.campaignCourse.course.credits)} + ' TC)'"></span>
+                        <br>
+                        <span th:if="${r.submitted}" class="badge ok" th:title="'Gửi lúc ' + ${@fmt.dt(r.submittedAt)}">Đã gửi</span>
+                        <span th:unless="${r.submitted}" class="badge warn">Tạm – chưa gửi</span>
                     </span>
-                    <form th:if="${windowOpen}" th:action="@{/sv/campaigns/{id}/unregister(id=${campaign.id})}" method="post" class="inline">
+                    <form th:if="${windowOpen}" th:action="@{/sv/campaigns/{id}/courses/remove(id=${campaign.id})}" method="post" class="inline">
                         <input type="hidden" name="campaignCourseId" th:value="${r.campaignCourse.id}">
-                        <button type="submit" class="btn-link" title="Hủy đăng ký">✕</button>
+                        <button type="submit" class="btn-link" title="Bỏ học phần">✕</button>
                     </form>
                 </li>
             </ul>
@@ -84,7 +91,11 @@
             <div class="hint" th:if="${!canRegister}">Không được đăng ký trong kỳ này.</div>
             <div class="hint" th:if="${canRegister and belowMin and minCredits > 0}"
                  th:text="'Cần đăng ký tối thiểu ' + ${minCredits} + ' tín chỉ.'"></div>
-            <div class="hint ok" th:if="${canRegister and !belowMin and !#lists.isEmpty(registrations)}">Học phần được ghi nhận ngay khi bấm Thêm.</div>
+            <div class="hint" th:if="${unsentChanges}">Có thay đổi chưa gửi. Bấm "Gửi đăng ký" để lưu.</div>
+            <div class="hint ok" th:if="${!unsentChanges and !#lists.isEmpty(registrations)}">Đã gửi đăng ký. Kết quả được lưu trên hệ thống.</div>
+            <form th:if="${windowOpen and canRegister}" th:action="@{/sv/campaigns/{id}/submit(id=${campaign.id})}" method="post">
+                <button type="submit" class="btn btn-primary" style="width:100%">Gửi đăng ký</button>
+            </form>
         </aside>
     </div>
     <footer th:replace="~{fragments :: footer}"></footer>

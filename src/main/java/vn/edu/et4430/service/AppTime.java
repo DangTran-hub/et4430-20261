@@ -1,5 +1,6 @@
 package vn.edu.et4430.service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -17,8 +18,15 @@ public final class AppTime {
     private AppTime() {
     }
 
+    private static Clock clock = Clock.system(ZONE);
+
     public static OffsetDateTime now() {
-        return OffsetDateTime.now(ZONE);
+        return OffsetDateTime.now(clock);
+    }
+
+    /** Chỉ dùng trong kiểm thử: đặt đồng hồ cố định để thử các mốc mở / đóng đăng ký. null = đồng hồ thật. */
+    public static void useClock(Clock testClock) {
+        clock = testClock == null ? Clock.system(ZONE) : testClock;
     }
 
     public static String display(OffsetDateTime time) {

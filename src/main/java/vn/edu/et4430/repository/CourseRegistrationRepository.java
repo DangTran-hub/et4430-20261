@@ -13,4 +13,7 @@ public interface CourseRegistrationRepository extends JpaRepository<CourseRegist
     boolean existsByStudent_IdAndCampaignCourse_Id(Long studentId, Long campaignCourseId);
 
     long countByCampaignCourse_Id(Long campaignCourseId);
+
+    /** Thống kê số sinh viên đăng ký: chỉ đếm theo trạng thái (đã gửi), không đếm bản tạm. */
+    long countByCampaignCourse_IdAndStatus(Long campaignCourseId, String status);
 }

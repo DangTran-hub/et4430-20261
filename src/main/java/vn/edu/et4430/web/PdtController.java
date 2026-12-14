@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.et4430.entity.CampaignCourse;
 import vn.edu.et4430.entity.Course;
+import vn.edu.et4430.entity.CourseRegistration;
 import vn.edu.et4430.entity.RegistrationCampaign;
 import vn.edu.et4430.repository.AcademicTermRepository;
 import vn.edu.et4430.repository.CampaignCourseRepository;
@@ -128,7 +129,8 @@ public class PdtController {
         Map<Long, Long> regCounts = new HashMap<>();
         for (CampaignCourse cc : courses) {
             inCampaign.add(cc.getCourse().getId());
-            regCounts.put(cc.getId(), registrationRepo.countByCampaignCourse_Id(cc.getId()));
+            // Chỉ đếm sinh viên đã GỬI đăng ký; danh sách tạm chưa gửi không được tính (UC2 B4.11)
+            regCounts.put(cc.getId(), registrationRepo.countByCampaignCourse_IdAndStatus(cc.getId(), CourseRegistration.SUBMITTED));
         }
         List<Course> available = courseRepo.findByActiveTrueOrderByCourseCodeAsc().stream()
                 .filter(c -> !inCampaign.contains(c.getId()))

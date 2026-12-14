@@ -9,7 +9,10 @@ import org.hibernate.generator.EventType;
 @Table(name = "course_registration", uniqueConstraints = @UniqueConstraint(name = "uq_course_registration", columnNames = {"student_id", "campaign_course_id"}))
 public class CourseRegistration {
 
-    public static final String REGISTERED = "REGISTERED";
+    /** Sinh viên đã chọn nhưng chưa gửi: không tính vào thống kê. */
+    public static final String DRAFT = "DRAFT";
+    /** Đã gửi lên hệ thống: được tính vào thống kê. */
+    public static final String SUBMITTED = "SUBMITTED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,6 +33,13 @@ public class CourseRegistration {
     @Column(name = "registered_at", nullable = false, columnDefinition = "timestamp with time zone", insertable = false, updatable = false)
     @Generated(event = EventType.INSERT)
     private OffsetDateTime registeredAt;
+
+    /** Học phần đã gửi nhưng sinh viên vừa bỏ khỏi danh sách; chỉ bị gỡ thật khi gửi lại. */
+    @Column(name = "pending_removal", nullable = false)
+    private boolean pendingRemoval = false;
+
+    @Column(name = "submitted_at", nullable = true, columnDefinition = "timestamp with time zone")
+    private OffsetDateTime submittedAt;
 
     public CourseRegistration() {
     }
@@ -64,5 +74,25 @@ public class CourseRegistration {
 
     public OffsetDateTime getRegisteredAt() {
         return registeredAt;
+    }
+
+    public boolean isPendingRemoval() {
+        return pendingRemoval;
+    }
+
+    public void setPendingRemoval(boolean pendingRemoval) {
+        this.pendingRemoval = pendingRemoval;
+    }
+
+    public OffsetDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(OffsetDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public boolean isSubmitted() {
+        return SUBMITTED.equals(status);
     }
 }
